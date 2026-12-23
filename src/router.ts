@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
 import env from "@/env";
 import { getAllSeasonData, getSeasonData } from "@/services/getSeasonData";
-import { seasonSchema } from "@/types";
+import { getSeasonSchema } from "@/types";
 
 const router = new Hono();
 
@@ -16,7 +16,7 @@ router.get("/api/seasons", async (context) => {
 });
 
 router.get("/api/seasons/:season", async (context) => {
-  const seasonResult = seasonSchema.safeParse(context.req.param("season"));
+  const seasonResult = getSeasonSchema().safeParse(context.req.param("season"));
   if (!seasonResult.success) {
     return context.json({ error: "Invalid season" }, 400);
   }

@@ -1,8 +1,12 @@
 import { tabletojson as tableToJson } from "tabletojson";
 import seasonData from "@/seasonData";
-import { currentSeason, seasonDataSchema, seasonOptions } from "@/types";
+import { getCurrentSeason, getSeasonOptions, seasonDataSchema } from "@/types";
 import { getSeasonName } from "@/utilities";
 import type { AllSeasonData } from "@/types";
+
+const FETCH_TIMEOUT_MS = 10 * 1000;
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
 
 const cache = new Map<number, { data: AllSeasonData[number]; expiresAt: number }>();
 
@@ -20,6 +24,7 @@ const fetchSeasonData = async (season: number) => {
     console.log("Fetching data from Basketball Reference");
     const basketballReferenceHtml = await fetch(
       `https://www.basketball-reference.com/leagues/NBA_${season}_standings.html`,
+      { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) },
     )
       .then((res) => res.text())
       .catch(() => undefined);
@@ -47,6 +52,11 @@ const fetchSeasonData = async (season: number) => {
   }
 };
 
+const getCacheDuration = (season: number, wasFetched: boolean) => {
+  if (!wasFetched) return 5 * MINUTE_MS;
+  return season === getCurrentSeason() ? 6 * HOUR_MS : 30 * 24 * HOUR_MS;
+};
+
 const getSeasonData = async (season: number) => {
   const localSeasonData = getLocalSeasonData(season);
   if (localSeasonData) return localSeasonData;
@@ -55,19 +65,19 @@ const getSeasonData = async (season: number) => {
   if (cachedSeasonData && cachedSeasonData.expiresAt > Date.now()) return cachedSeasonData.data;
 
   const fetchedSeasonData = await fetchSeasonData(season);
-  const hoursToCache = season === currentSeason ? 6 : 30 * 24;
+  const data = fetchedSeasonData ?? cachedSeasonData?.data;
   cache.set(season, {
-    data: fetchedSeasonData,
-    expiresAt: Date.now() + hoursToCache * 60 * 60 * 1000,
+    data,
+    expiresAt: Date.now() + getCacheDuration(season, fetchedSeasonData !== undefined),
   });
 
-  return fetchedSeasonData;
+  return data;
 };
 
 const getAllSeasonData = async () => {
   const allSeasonData: AllSeasonData = {};
 
-  const seasonDataTasks = seasonOptions.map(async (season) => {
+  const seasonDataTasks = getSeasonOptions().map(async (season) => {
     const seasonData = await getSeasonData(season);
     if (seasonData) allSeasonData[season] = seasonData;
   });

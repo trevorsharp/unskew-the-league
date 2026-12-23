@@ -1,14 +1,17 @@
 import { z } from "zod";
 
-const currentYear = new Date().getUTCFullYear();
-const isAfterOctober = new Date().getUTCMonth() > 9;
-const currentSeason = isAfterOctober ? currentYear + 1 : currentYear;
+const getCurrentSeason = () => {
+  const now = new Date();
+  const isAfterOctober = now.getUTCMonth() > 9;
+  return isAfterOctober ? now.getUTCFullYear() + 1 : now.getUTCFullYear();
+};
 
-const seasonSchema = z.coerce.number().min(1981).max(currentSeason);
+const getSeasonSchema = () => z.coerce.number().int().min(1981).max(getCurrentSeason());
 
-const seasonOptions = Array.from({ length: currentSeason - 1980 }, (_, index) => index + 1981).sort(
-  (a, b) => b - a,
-);
+const getSeasonOptions = () =>
+  Array.from({ length: getCurrentSeason() - 1980 }, (_, index) => index + 1981).sort(
+    (a, b) => b - a,
+  );
 
 const teamNames = [
   "Atlanta Hawks",
@@ -79,5 +82,12 @@ type SeasonData = z.infer<typeof seasonDataSchema>;
 
 type AllSeasonData = Record<number, SeasonData | undefined>;
 
-export { conferences, currentSeason, seasonDataSchema, seasonOptions, seasonSchema, teamNames };
+export {
+  conferences,
+  getCurrentSeason,
+  getSeasonOptions,
+  getSeasonSchema,
+  seasonDataSchema,
+  teamNames,
+};
 export type { AllSeasonData, Conference, SeasonData, TeamName, TeamRecord };
